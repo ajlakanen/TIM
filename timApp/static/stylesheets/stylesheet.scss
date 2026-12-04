@@ -1756,7 +1756,9 @@ tim-plugin-loader .login-required-bar {
 .login-required-banner {
   position: sticky;
   top: 0;
-  z-index: 20;
+  // Above the veils of the locked tasks, below the menu button and the sidebar menu
+  // (.left-fixed-side), which overlap the document on narrow screens.
+  z-index: 9;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1776,6 +1778,19 @@ tim-plugin-loader .login-required-bar {
   .login-required-banner-close {
     // Bootstrap's .close floats right; here it is a flex item next to the button.
     float: none;
+  }
+
+  // On a phone the sticky notice must be low: the icon, the text and the actions share
+  // one row, and the text wraps between them. The left padding keeps the content clear
+  // of the menu button, which lies on the top left corner of the stuck notice.
+  @media (max-width: $screen-xs-max) {
+    flex-wrap: nowrap;
+    padding: 8px 10px 8px 28px;
+    font-size: 0.9em;
+
+    > .glyphicon {
+      flex: none;
+    }
   }
 }
 

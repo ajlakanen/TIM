@@ -65,6 +65,56 @@ class LoginRequiredNoticeTest(BrowserTest):
         # The task stays locked; only the notice is gone.
         self.find_element_avoid_staleness("tim-plugin-loader .login-required-lock")
 
+    def goto_long_public_doc_on_phone(self):
+        """Opens a document that is taller than the screen in a phone-sized viewport, not logged in."""
+        d = self.create_public_doc(PALI_TASK + "\n#-\nSome text.\n" * 40)
+        self.drv.delete_all_cookies()
+        self.drv.execute_cdp_cmd(
+            "Emulation.setDeviceMetricsOverride",
+            {"width": 390, "height": 664, "deviceScaleFactor": 1, "mobile": True},
+        )
+        self.goto_document(d)
+        self.find_element_avoid_staleness(".login-required-banner")
+
+    def test_banner_parts_share_one_row_on_phone(self):
+        self.goto_long_public_doc_on_phone()
+        icon, text, actions = self.drv.execute_script(
+            """
+            const rect = (e) => {
+                const r = e.getBoundingClientRect();
+                return {left: r.left, right: r.right, top: r.top, bottom: r.bottom};
+            };
+            const banner = document.querySelector(".login-required-banner");
+            return [...banner.children].map(rect);
+            """
+        )
+        # The icon and the actions are beside the text, not on rows of their own,
+        # so that the sticky notice takes as little of a small screen as possible.
+        for part in (icon, actions):
+            self.assertLess(part["top"], text["bottom"])
+            self.assertGreater(part["bottom"], text["top"])
+        self.assertLessEqual(icon["right"], text["left"])
+        self.assertLessEqual(text["right"], actions["left"])
+
+    def test_banner_does_not_cover_menu_button_on_phone(self):
+        self.goto_long_public_doc_on_phone()
+        self.drv.execute_script("window.scrollTo(0, 500)")
+        banner_top, covered = self.drv.execute_script(
+            """
+            const banner = document.querySelector(".login-required-banner");
+            const menu = document.querySelector(".left-fixed-side");
+            const r = menu.getBoundingClientRect();
+            const y = (r.top + r.bottom) / 2;
+            // Sample the button across its whole width.
+            const xs = [r.left + 2, (r.left + r.right) / 2, r.right - 2];
+            const covered = xs.filter((x) => !menu.contains(document.elementFromPoint(x, y)));
+            return [banner.getBoundingClientRect().top, covered];
+            """
+        )
+        # The notice is stuck to the top of the screen, where the menu button is.
+        self.assertEqual(0, banner_top)
+        self.assertEqual([], covered)
+
     def test_logged_in_user_sees_no_banner_or_lock(self):
         d = self.create_public_doc(PALI_TASK)
         self.login_browser_quick_test1()
