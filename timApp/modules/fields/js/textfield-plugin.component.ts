@@ -209,6 +209,7 @@ export class TextfieldPluginComponent
         message: undefined,
     };
     private preventedAutosave = false;
+    private incompleteDate = false;
     styles: Record<string, string> = {};
     private saveCalledExternally = false;
     saveFailed = false;
@@ -516,6 +517,9 @@ export class TextfieldPluginComponent
      * Used as e.g. timButton (click) event.
      */
     async saveText(force: boolean = false) {
+        if (this.rejectIncompleteDate()) {
+            return this.saveResponse;
+        }
         if (this.isUnSaved() || force) {
             this.changes = true;
             return this.doSaveText(false);
@@ -525,6 +529,34 @@ export class TextfieldPluginComponent
             this.saveResponse.message = undefined;
             return this.saveResponse;
         }
+    }
+
+    /**
+     * Shows an error if the date has a part missing, and removes that error once the date
+     * is whole or empty again.
+     *
+     * A date with a part missing has an empty value, although the field does not look empty.
+     * Saving it would silently erase the earlier date. If the field was empty to begin with,
+     * the value does not even change: the browser sends no input event and the field does not
+     * count as changed. So this is checked on every save attempt, before looking at the changes.
+     * @returns true if the date is incomplete and must not be saved
+     */
+    private rejectIncompleteDate() {
+        const incomplete =
+            !this.markup.nosave &&
+            (this.input?.nativeElement.validity.badInput ?? false);
+        if (incomplete) {
+            this.errormessage =
+                this.markup.errormessage ?? $localize`The date is incomplete`;
+            this.redAlert = true;
+            this.saveResponse.saved = false;
+            this.saveResponse.message = this.errormessage;
+        } else if (this.incompleteDate) {
+            this.errormessage = undefined;
+            this.redAlert = false;
+        }
+        this.incompleteDate = incomplete;
+        return incomplete;
     }
 
     /**
@@ -631,16 +663,6 @@ export class TextfieldPluginComponent
             return this.saveResponse;
         }
         this.errormessage = undefined;
-        // A date with a part missing has an empty value, although the field does not look empty.
-        // Saving it would silently erase the earlier date.
-        if (this.input?.nativeElement.validity.badInput) {
-            this.errormessage =
-                this.markup.errormessage ?? $localize`The date is incomplete`;
-            this.redAlert = true;
-            this.saveResponse.saved = false;
-            this.saveResponse.message = this.errormessage;
-            return this.saveResponse;
-        }
         if (this.markup.validinput) {
             if (!this.validityCheck(this.markup.validinput)) {
                 this.errormessage =

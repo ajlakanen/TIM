@@ -238,3 +238,114 @@ inputType: date
         self.find_element("#t input").click()
         self.wait_until_present_and_vis("#d input.alertFrame")
         self.verify_answer_content(f"{d.id}.d", "c", "2027-01-15", self.test_user_1)
+
+    def type_incomplete_date(self, selector: str):
+        """Types only the first part of a date with real key presses.
+
+        set_date cannot be used here: it sends the input event itself, and the browser
+        sends none when a date is started in an empty field.
+        """
+        field = self.find_element(selector)
+        field.send_keys("01")
+        self.assertEqual("", field.get_attribute("value"))
+        self.assertTrue(
+            self.drv.execute_script("return arguments[0].validity.badInput;", field)
+        )
+        return field
+
+    def test_incomplete_date_in_empty_field_gives_error(self):
+        self.login_browser_quick_test1()
+        self.login_test1()
+        d = self.create_doc(
+            initial_par="""
+#- {plugin=textfield #d}
+inputType: date
+errormessage: Fill in the whole date
+#- {plugin=textfield #t}
+        """,
+        )
+        self.goto_document(d)
+        self.wait_until_present_and_vis("#d input[type='date']")
+        field = self.type_incomplete_date("#d input")
+        self.find_element("#t input").click()
+        self.wait_until_present_and_vis("#d input.alertFrame")
+        # Like other errors found when leaving a field, the message shows when hovering
+        self.find_element_and_move_to("#d input")
+        self.wait_until_text_present(
+            "#d bs-tooltip-container", "Fill in the whole date"
+        )
+        self.verify_answer_content(f"{d.id}.d", "c", None, self.test_user_1, 0)
+
+        # Emptying the field removes the error on the next save attempt.
+        # The field was never changed, so no empty answer is saved either.
+        field.send_keys(Keys.BACKSPACE)
+        self.assertFalse(
+            self.drv.execute_script("return arguments[0].validity.badInput;", field)
+        )
+        self.find_element("#t input").click()
+        self.wait_until_hidden("#d input.alertFrame")
+        self.wait_until_hidden("#d bs-tooltip-container")
+
+        # So does filling in the rest of the date
+        self.type_incomplete_date("#d input")
+        self.find_element("#t input").click()
+        self.wait_until_present_and_vis("#d input.alertFrame")
+        field.send_keys("01012027")
+        self.assertEqual("2027-01-01", field.get_attribute("value"))
+        self.find_element("#t input").click()
+        self.wait_until_hidden("#d input.alertFrame")
+        self.wait_until_hidden("#d input.warnFrame")
+        self.wait_until_hidden("#d bs-tooltip-container")
+        self.verify_answer_content(f"{d.id}.d", "c", "2027-01-01", self.test_user_1)
+
+    def test_incomplete_date_in_empty_field_gives_error_with_button(self):
+        self.login_browser_quick_test1()
+        self.login_test1()
+        d = self.create_doc(
+            initial_par="""
+#- {plugin=textfield #d}
+inputType: date
+autosave: false
+button: Save date
+        """,
+        )
+        self.goto_document(d)
+        self.wait_until_present_and_vis("#d input[type='date']")
+        field = self.type_incomplete_date("#d input")
+        self.find_element("#d button").click()
+        self.wait_until_present_and_vis("#d input.alertFrame")
+        self.wait_until_text_present("#d div.error", "The date is incomplete")
+        self.verify_answer_content(f"{d.id}.d", "c", None, self.test_user_1, 0)
+
+        field.send_keys(Keys.BACKSPACE)
+        self.find_element("#d button").click()
+        self.wait_until_hidden("#d input.alertFrame")
+        self.wait_until_hidden("#d div.error")
+        self.verify_answer_content(f"{d.id}.d", "c", None, self.test_user_1, 0)
+
+    def test_incomplete_date_in_empty_field_gives_error_with_multisave(self):
+        self.login_browser_quick_test1()
+        self.login_test1()
+        d = self.create_doc(
+            initial_par="""
+#- {plugin=textfield #d}
+inputType: date
+autosave: false
+#- {plugin=textfield #t}
+autosave: false
+#- {plugin=multisave #m}
+        """,
+        )
+        self.goto_document(d)
+        self.wait_until_present_and_vis("#d input[type='date']")
+        self.type_incomplete_date("#d input")
+        self.find_element("#t input").send_keys("text")
+        self.wait_until_present_and_vis("#m button")
+        self.find_element("#m button").click()
+        self.wait_until_present_and_vis("#d input.alertFrame")
+        self.wait_until_text_present(
+            "#d bs-tooltip-container", "The date is incomplete"
+        )
+        self.wait_until_hidden("#t input.warnFrame")
+        self.verify_answer_content(f"{d.id}.t", "c", "text", self.test_user_1)
+        self.verify_answer_content(f"{d.id}.d", "c", None, self.test_user_1, 0)
