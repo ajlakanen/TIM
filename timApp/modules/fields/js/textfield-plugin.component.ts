@@ -55,6 +55,7 @@ export function jumpToNextField(
 const TextfieldMarkup = t.intersection([
     t.partial({
         tag: nullable(t.string),
+        inputType: t.keyof({text: null, date: null}),
         inputplaceholder: nullable(t.string),
         inputstem: nullable(t.string),
         initword: nullable(t.string),
@@ -112,7 +113,8 @@ export type TFieldContent = t.TypeOf<typeof FieldContent>;
      <label><span>
       <span *ngIf="inputstem" class="inputstem" [innerHtml]="inputstem | purify"></span>
         <span *ngIf="!isPlainText() && !isDownloadButton">
-        <input type="text"
+        <input #input
+               [type]="inputType"
                *ngIf="!isTextArea()"
                class="form-control"
                [(ngModel)]="userword"
@@ -191,6 +193,7 @@ export class TextfieldPluginComponent
     implements ITimComponent
 {
     @ViewChild("plainTextSpan") plainTextSpan?: ElementRef<HTMLSpanElement>;
+    @ViewChild("input") input?: ElementRef<HTMLInputElement>;
     private changes = false;
     result?: string;
     isRunning = false;
@@ -253,6 +256,14 @@ export class TextfieldPluginComponent
 
     get placeholder() {
         return this.markup.inputplaceholder ?? "";
+    }
+
+    /**
+     * The type of the input element. With "date" the browser shows its own date picker
+     * and the value is saved in the form the browser gives it, YYYY-MM-DD.
+     */
+    get inputType() {
+        return this.markup.inputType ?? "text";
     }
 
     getDefaultMarkup() {
@@ -620,6 +631,16 @@ export class TextfieldPluginComponent
             return this.saveResponse;
         }
         this.errormessage = undefined;
+        // A date with a part missing has an empty value, although the field does not look empty.
+        // Saving it would silently erase the earlier date.
+        if (this.input?.nativeElement.validity.badInput) {
+            this.errormessage =
+                this.markup.errormessage ?? $localize`The date is incomplete`;
+            this.redAlert = true;
+            this.saveResponse.saved = false;
+            this.saveResponse.message = this.errormessage;
+            return this.saveResponse;
+        }
         if (this.markup.validinput) {
             if (!this.validityCheck(this.markup.validinput)) {
                 this.errormessage =

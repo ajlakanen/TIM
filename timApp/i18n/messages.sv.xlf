@@ -11453,6 +11453,14 @@ Mata in flera användares adresser på separata rader eller åtskilda med kommat
           <context context-type="linenumber">313,312</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="436180767325914857" datatype="html">
+        <source>The date is incomplete</source>
+        <target state="translated">Datumet är ofullständigt</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">modules/fields/js/textfield-plugin.component.ts</context>
+          <context context-type="linenumber">638,637</context>
+        </context-group>
+      </trans-unit>
     </body>
   </file>
 </xliff>

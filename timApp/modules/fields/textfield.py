@@ -5,6 +5,7 @@ from dataclasses import dataclass, asdict
 from typing import Any
 
 from flask import render_template_string
+from marshmallow import ValidationError, validates_schema
 from marshmallow.utils import missing
 
 from tim_common.common_schemas import TextfieldStateModel
@@ -32,6 +33,7 @@ class TextfieldMarkupModel(GenericMarkupModel):
     rows: int | Missing = missing
     ignorestyles: bool | Missing = missing
     initword: str | Missing | None = missing
+    inputType: str | Missing = missing
     inputplaceholder: str | Missing | None = missing
     inputstem: str | Missing | None = missing
     nosave: bool | Missing = missing
@@ -43,6 +45,17 @@ class TextfieldMarkupModel(GenericMarkupModel):
     validinput: str | Missing | None = missing
     downloadButton: str | Missing = missing
     downloadButtonFile: str | Missing = missing
+
+    @validates_schema
+    def validate_input_type(self, data: dict[str, Any], **kwargs: Any) -> None:
+        input_type = data.get("inputType", "text")
+        if input_type not in ("text", "date"):
+            raise ValidationError("Must be one of: text, date.", "inputType")
+        # A textarea has no type attribute, so the combination cannot be rendered.
+        if input_type == "date" and data.get("textarea"):
+            raise ValidationError(
+                "date cannot be used together with textarea.", "inputType"
+            )
 
 
 @dataclass
@@ -86,7 +99,7 @@ def render_static_textfield(m: TextfieldHtmlModel) -> str:
 <h4>{{ header or '' }}</h4>
 <p class="stem">{{ stem or '' }}</p>
 <div><label>{{ inputstem or '' }} <span>
-<input type="text"
+<input type="{{ inputType or 'text' }}"
 class="form-control"
 placeholder="{{ inputplaceholder or '' }}"
 size="{{cols}}"></span></label>

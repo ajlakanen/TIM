@@ -10,6 +10,13 @@ textarea.form-control {
     height: unset;
 }
 
+// The default width (cols) of a text field would cut a date off.
+input[type="date"].form-control {
+    min-width: min-content;
+    // Bootstrap gives date inputs the line height of a full-size form control.
+    line-height: inherit;
+}
+
 p {
     padding-top: 0px;
     padding-left: 0px;

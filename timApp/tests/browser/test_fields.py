@@ -176,3 +176,65 @@ copy: target
         answer_successfully("rbfield")
         answer_successfully("dropdown")
         answer_successfully("dragtarget")
+
+
+class TextfieldDateTest(BrowserTest):
+    def set_date(self, selector: str, iso_date: str):
+        """Sets the date the way the browser's date picker does: a new value and an input event."""
+        self.drv.execute_script(
+            """
+            const e = document.querySelector(arguments[0]);
+            e.focus();
+            e.value = arguments[1];
+            e.dispatchEvent(new Event("input", {bubbles: true}));
+            """,
+            selector,
+            iso_date,
+        )
+
+    def test_date_input_saves_iso_value(self):
+        self.login_browser_quick_test1()
+        self.login_test1()
+        d = self.create_doc(
+            initial_par="""
+#- {plugin=textfield #d}
+inputType: date
+#- {plugin=textfield #t}
+        """,
+        )
+        self.goto_document(d)
+        self.wait_until_present_and_vis("#t input[type='text']")
+        self.wait_until_present_and_vis("#d input[type='date']")
+        self.set_date("#d input", "2027-01-15")
+        self.wait_until_present_and_vis("#d input.warnFrame")
+        # Leaving the field saves it, like a text field
+        self.find_element("#t input").click()
+        self.wait_until_hidden("#d input.warnFrame")
+        self.verify_answer_content(f"{d.id}.d", "c", "2027-01-15", self.test_user_1)
+
+        self.refresh()
+        self.wait_until_val_present("#d input[type='date']", "2027-01-15")
+
+    def test_incomplete_date_is_not_saved_as_empty(self):
+        self.login_browser_quick_test1()
+        self.login_test1()
+        d = self.create_doc(
+            initial_par="""
+#- {plugin=textfield #d}
+inputType: date
+#- {plugin=textfield #t}
+        """,
+        )
+        self.goto_document(d)
+        self.wait_until_present_and_vis("#d input[type='date']")
+        self.set_date("#d input", "2027-01-15")
+        self.find_element("#t input").click()
+        self.wait_until_hidden("#d input.warnFrame")
+
+        # Clearing one part of the date makes the browser report an empty value
+        field = self.find_element("#d input")
+        field.send_keys(Keys.BACKSPACE)
+        self.assertEqual("", field.get_attribute("value"))
+        self.find_element("#t input").click()
+        self.wait_until_present_and_vis("#d input.alertFrame")
+        self.verify_answer_content(f"{d.id}.d", "c", "2027-01-15", self.test_user_1)
